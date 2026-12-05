@@ -1,0 +1,25 @@
+[project]
+name = "os-ml-kernel"
+version = "0.1.0"
+language = "c"
+standard = "c11"
+
+[dependencies]
+
+[build]
+# The first group must stay equal to the one in linux/crux.toml.
+c_flags = [
+    "-O2", "-march=x86-64", "-fno-pic", "-fno-pie", "-mno-red-zone",
+    "-fcf-protection=none", "-fno-stack-protector",
+    "-fno-stack-clash-protection", "-fno-asynchronous-unwind-tables",
+    "-fno-tree-loop-distribute-patterns",
+    "-Wall", "-Wextra", "-Wpedantic",
+    # Only for the kernel: no C library, and code linked in the top 2 GiB.
+    "-ffreestanding", "-nostdinc", "-iwithprefix", "include", "-fno-common",
+    "-mcmodel=kernel",
+]
+linker_flags = [
+    "-nostdlib", "-static", "-no-pie", "-Wl,--build-id=none",
+    "-Wl,-z,max-page-size=0x1000", "-Wl,-z,noexecstack",
+]
+linker_script = "linker.ld"
