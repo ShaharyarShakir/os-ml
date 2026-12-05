@@ -1,0 +1,8 @@
+OSML-READY
+OSML-INFO kernel 6.18.65
+OSML-INFO clocksource tsc
+MemTotal:         210012 kB
+MemAvailable:     168788 kB
+OSML-LOOP-BEGIN
+OSML-LOOP-END
+[    7.761501] reboot: Restarting system
