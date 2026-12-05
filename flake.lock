@@ -1,0 +1,49 @@
+{
+  "nodes": {
+    "crux": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796358914,
+        "narHash": "sha256-Rt4poan5zSaA9X3AMvDqVQNzjelwppsURnCUwZV5x3k=",
+        "owner": "ShaharyarShakir",
+        "repo": "crux",
+        "rev": "7220ab60cf89a847e01f01ff49c68d443a114028",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ShaharyarShakir",
+        "ref": "v0.2.4",
+        "repo": "crux",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "crux": "crux",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

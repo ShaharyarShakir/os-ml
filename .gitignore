@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+__marimo__/
+.crux/
+build/
+result
+results/trial-*/
+
+# Local only, not published
+AGENTS.md
+CLAUDE.md
+docs/report-outline.md
