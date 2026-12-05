@@ -1,0 +1,20 @@
+[project]
+name = "os-ml-linux"
+version = "0.1.0"
+language = "c"
+standard = "c11"
+
+[dependencies]
+
+[build]
+# The first group decides the machine code of the engine. It must stay equal to
+# the same group in baremetal/crux.toml.
+c_flags = [
+    "-O2", "-march=x86-64", "-fno-pic", "-fno-pie", "-mno-red-zone",
+    "-fcf-protection=none", "-fno-stack-protector",
+    "-fno-stack-clash-protection", "-fno-asynchronous-unwind-tables",
+    "-fno-tree-loop-distribute-patterns",
+    "-Wall", "-Wextra", "-Wpedantic",
+]
+# Static, so the same program file runs natively and in the guest.
+linker_flags = ["-static", "-no-pie"]
