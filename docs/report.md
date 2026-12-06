@@ -1,6 +1,6 @@
 # How much does an operating system cost a small ML inference workload?
 
-Shaharyar Shakir. Draft, 2026-12-05.
+Shaharyar Shakir, 2026-12-06.
 
 ## Summary
 
@@ -8,12 +8,13 @@ I ran the same C inference code for a small neural network in three places:
 native Linux, a Linux virtual machine, and a bare-metal kernel in an identical
 virtual machine. Removing the guest operating system did not make a typical
 forward pass faster (median 1,331 ns with Linux, 1,333 ns without). A long
-fixed workload finished 1.8% sooner on bare metal, which also reported ready
-about 5.4 times sooner after start and needed far less memory. It used 5.2% more
-processor energy per forward pass, which I cannot explain. All three produced
-bit-identical outputs. The guest's extra time came from rare interruptions of
-several microseconds, not from slower computation. These results cover one small model on one laptop, with
-"bare metal" meaning a guest on QEMU/KVM and not physical hardware.
+fixed workload finished 1.8% sooner on bare metal, which also became ready in
+about a fifth of the time after start (337 against 1,819 ms) and needed far less
+memory. It also used 5.2% more processor energy per forward pass than the Linux
+guest, which I cannot yet explain. All three produced bit-identical outputs. The
+guest's longer fixed-workload time is associated with rare slow passes of several
+microseconds; the experiment did not identify their cause. These results cover
+one small model on one laptop, with "bare metal" meaning a guest on QEMU/KVM and not physical hardware.
 
 ## 1. Question
 
@@ -21,24 +22,40 @@ several microseconds, not from slower computation. These results cover one small
 > executing machine learning inference, and can a minimal bare-metal execution
 > environment reduce that overhead?
 
-An operating system schedules programs, handles interrupts and manages memory
-and files. A forward pass through a small network needs none of these while it
-computes. The question is whether their presence still costs something
-measurable. "No difference" and "bare metal is slower" were accepted as possible
-answers from the start.
+My motivation for this project came from my interest in the intersection of
+machine learning and computer systems. I wanted to understand what happens when
+machine learning inference moves closer to the hardware, with fewer traditional
+operating-system abstractions in the execution path. Operating systems provide
+essential services such as process management, memory management and hardware
+abstraction, and I was curious whether these services introduce measurable
+overhead during inference, particularly for small models. A forward pass needs
+none of them while it computes, so the question is whether their presence still
+costs something.
+
+Rather than assuming that removing the operating system would improve
+performance, I tested the question experimentally, comparing native Linux, a Linux
+virtual machine, and a bare-metal kernel running in an identical virtual
+machine. "No difference" and "bare metal is slower" were accepted as possible
+answers from the start. The goal was to understand not only whether an operating
+system affects inference performance, but also where its overhead appears and
+what trade-offs emerge when it is removed: in start-up time, memory and energy as
+well as speed.
 
 ## 2. Hypotheses
 
-These were written down before the final run, after a 3-run trial on a busy
-laptop that was used to check the pipeline.
+These were written down in `docs/experiment.md` before the final run, after
+short trial runs on a busy laptop that were used only to check the pipeline.
+They are repeated here as written, not adjusted to the results.
 
 1. **Typical latency.** The timed code makes no system calls, so the median
-   forward pass of the Linux guest and bare metal will differ little.
-2. **Tail latency.** The Linux guest takes timer interrupts and runs other
-   tasks, so its 99th percentile will be higher.
+   forward pass of the Linux guest and bare metal will differ by little. "No
+   measurable difference" is expected.
+2. **Tail latency.** The Linux guest takes timer interrupts and has other tasks;
+   bare metal has neither. The Linux guest is expected to show a higher 99th
+   percentile.
 3. **CPU use and energy.** Every environment will keep one CPU near 100% busy,
-   with similar energy per forward pass.
-4. **Start-up and memory.** Bare metal will become ready sooner and use much
+   with similar energy per forward pass. No strong expectation of a difference.
+4. **Start-up and memory.** Bare metal will become ready sooner and use far
    less memory.
 
 ## 3. System
@@ -142,9 +159,9 @@ measured from starting QEMU to the guest's "ready" line.
 summarised first and environments are compared using 30 per-run values. I report
 the difference of medians, a 95% bootstrap interval (10,000 resamples) and a
 permutation-test p value; with 10,000 permutations the smallest possible p is
-about 0.0001, reported here as p < 0.001. Nothing is filtered out. Up to 15 comparisons were
-made, so a few small p values could arise by chance. The comparisons named in
-advance were median and 99th percentile latency, bare metal against the Linux
+about 0.0001, reported here as p < 0.001. Nothing is filtered out. Up to 15
+comparisons were made, so a few small p values could arise by chance. The comparisons named in
+advance were median and 99th-percentile latency, bare metal against the Linux
 guest.
 
 **Conditions.** ThinkPad L13 Gen 1, Intel i5-10310U, mains power, `performance`
@@ -221,15 +238,18 @@ scale of the difference and are not a precise ratio.
 
 ## 6. Discussion
 
-**Hypothesis 1, typical latency: supported.** The difference in medians is
-2.7 ns, six steps of the counter, out of about 1,330 ns. It is statistically
-detectable but smaller than the spread between runs of the Linux guest (1,301 to
-1,339 ns), and its sign favours Linux. I consider it of no practical importance.
-A likely reason is that the timed code is pure computation on data that fits in
+**Hypothesis 1, typical latency: supported in size, not in the strict sense.**
+The difference in medians is 2.7 ns, six steps of the counter, out of about
+1,330 ns. I expected no measurable difference, but this one is statistically
+detectable (p = 0.002). It is smaller than the spread between runs of the Linux
+guest (1,301 to 1,339 ns), and its sign favours Linux. I consider it of no
+practical importance.
+A likely reason for so small a difference is that the timed code is pure computation on data that fits in
 cache, run directly by the processor in both guests. The fastest guest run
-(1,301 ns) was the very first one, when the host reported a slightly higher
-clock speed (4.4 instead of 4.3 GHz); the speed was sampled only once per run, so
-this is a hint, not an explanation.
+(1,301 ns) was the very first one, and in that run the host reported a slightly
+higher clock speed (4.4 instead of 4.3 GHz). The speed was sampled only once per
+run, at the end of the fixed workload and after the latency timing, so this is a
+hint, not an explanation.
 
 **Hypothesis 2, tail latency: not supported at the 99th percentile.** No
 difference was detected. The interval reaches -56 ns, so a modest advantage for
@@ -237,23 +257,24 @@ bare metal is not ruled out.
 
 The fixed workload nevertheless took 1.8% longer in the Linux guest, about 24 ns
 per pass. The medians cannot show this, but the means can: 1,369 ns per timed
-pass in the guest against 1,341 ns on bare metal, a gap of 28 ns. The extra time
-sits in rare slow passes beyond the 99th percentile. In a typical guest run,
-passes slower than 2 µs add 37 ns to the average pass, against 6 ns on bare
-metal, which accounts for most of the gap. The guest also had about 2,600 passes
-slower than 5 µs per second of timed work, against about 150 on bare metal.
+pass in the guest against 1,341 ns on bare metal, a gap of 28 ns. That gap lies
+in rare slow passes beyond the 99th percentile. In a typical guest run, passes
+slower than 2 µs add 37 ns to the average pass, against 6 ns on bare metal. The
+difference, about 31 ns, is as large as the whole gap in means. The guest also
+had about 2,600 passes slower than 5 µs per second of timed work, against about 150 on bare metal.
 These figures are in `results/final-01/extra.md`, and this analysis was not
 planned in advance.
 
-So the operating system's cost appears as occasional interruptions of several
-microseconds, not as slower computation. Timer interrupts and other kernel
-activity in the guest are a plausible cause, especially as under
-virtualisation each one can also pass control to the host and back (a *VM
-exit*). I did not trace individual slow passes,
-so the cause is an explanation and not a finding.
+The post-hoc analysis associates the guest's longer fixed-workload time with
+occasional passes several microseconds slower than the run median, rather than
+with a shift in typical latency. Timer interrupts or other guest-kernel activity
+are plausible causes; under virtualisation, handling an event may also involve
+a switch to the host and back (a *VM exit*). I did not trace individual slow
+passes, so this is an explanation to test, not an identified cause.
 
-Bare metal also had slow passes (about 20 µs in a typical run) with interrupts
-off. The host can still interrupt a virtual machine, which may account for them.
+Bare metal also had slow passes with its interrupts off: the slowest pass in a
+typical run took about 20 µs. The host can still interrupt a virtual machine,
+which may account for these.
 
 **Hypothesis 3, CPU use and energy: partly supported.** CPU use was close to
 100% everywhere. Energy was not similar: bare metal used more than the Linux
@@ -263,8 +284,8 @@ measurement that tests this. Because the counters include the host and every
 other program, the difference should not be read as the energy cost of either
 guest alone.
 
-**Hypothesis 4, start-up and memory: supported, with limits.** Boot time differs
-by about 5.4 times and the ranges do not overlap, although no formal test was
+**Hypothesis 4, start-up and memory: supported, with limits.** Bare metal booted
+about 5.4 times faster, and the ranges do not overlap, although no formal test was
 run. It includes firmware, bootloader and image loading, and the two images
 differ greatly in size (16.0 MB against 0.9 MB). The memory difference is large
 under either way of counting.
@@ -283,8 +304,8 @@ everything the operating system provides.
 **A robustness check.** Idle power before rounds 3, 8, 13, 18, 23 and 28 was
 about 6.5 W instead of about 2.5 W, so something else was periodically active.
 Repeating the comparisons without those rounds (decided after seeing the data,
-`results/final-01/extra.md`) left the bare metal against Linux guest conclusions
-unchanged. One secondary comparison, median latency of bare metal against
+`results/final-01/extra.md`) left the conclusions for bare metal against the
+Linux guest unchanged. One secondary comparison, median latency of bare metal against
 native, moved from p = 0.056 to p = 0.016, so I draw no conclusion from it.
 
 ## 7. Threats to validity
@@ -301,8 +322,9 @@ native, moved from p = 0.056 to p = 0.016, so I draw no conclusion from it.
   stripped-down kernel might narrow the start-up and memory gaps.
 - **More than one thing differs between B and C**, including page sizes,
   interrupt setup and Linux's security mitigations. The experiment cannot say
-  which causes a given difference.
-- **Energy** covers the whole processor chip, with turbo on.
+  which of them causes a given difference.
+- **Energy** readings cover the whole processor chip and were taken with turbo
+  on.
 - **Marker timing.** The host sees the start and end of the fixed workload
   through a pipe, which adds an error of a few milliseconds to host-side CPU
   time and energy.
